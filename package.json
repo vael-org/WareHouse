@@ -1,0 +1,14 @@
+{
+  "name": "warehouse-management-system",
+  "private": true,
+  "scripts": {
+    "db:up": "docker compose up -d",
+    "setup": "npm --prefix server install && npm --prefix client install && npm --prefix server run db:generate && npm --prefix server run db:deploy && npm --prefix server run db:seed",
+    "dev": "concurrently -k -n api,web -c blue,magenta \"npm --prefix server run dev\" \"npm --prefix client run dev\"",
+    "test": "npm --prefix server test",
+    "build": "npm --prefix server run typecheck && npm --prefix client run build"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.0"
+  }
+}
