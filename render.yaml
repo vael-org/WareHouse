@@ -1,0 +1,42 @@
+# Render Blueprint: one web service (API + built React app) and one Postgres database.
+# Deploy: https://render.com/deploy?repo=https://github.com/SuYeeMonThein/WareHouse
+services:
+  - type: web
+    name: stocksync
+    runtime: node
+    plan: free
+    buildCommand: >-
+      npm --prefix server install --include=dev &&
+      npm --prefix client install --include=dev &&
+      npm --prefix server run db:generate &&
+      npm --prefix client run build
+    startCommand: npm --prefix server run db:deploy && npm --prefix server start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: stocksync-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 12h
+      - key: TAX_RATE
+        value: "0.07"
+      - key: CURRENCY
+        value: USD
+      # First admin account, created on first start (you are asked for these when deploying).
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+
+databases:
+  - name: stocksync-db
+    plan: free
+    databaseName: wms
+    user: wms

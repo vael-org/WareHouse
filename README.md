@@ -106,6 +106,19 @@ Everything runs in one Postgres transaction:
 - The receipt modal offers **Print / Save as PDF** (print CSS shows only the receipt) and **Download** (a standalone HTML file).
 - **My Sales** lets a shopkeeper reprint their own past receipts.
 
+## Deploy to the web (Render)
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/SuYeeMonThein/WareHouse)
+
+[`render.yaml`](render.yaml) creates a Postgres database and one web service that serves both the API and the React app from the same address.
+1. Click the button and sign in to Render with GitHub.
+2. Enter `ADMIN_EMAIL` and `ADMIN_PASSWORD` (at least 8 characters). This first admin account is created on first start.
+3. Click **Apply**. The first build takes a few minutes. Your app's URL appears on the `stocksync` service page.
+
+Then sign in as that admin and add shopkeepers on the **Staff** page. The demo seed data is **not** loaded on the web, so you start with an empty catalog. `JWT_SECRET` is generated automatically.
+
+On Render's free plan, the app sleeps after about 15 minutes without visitors (the first visit afterwards takes around a minute), and the free database expires after 30 days unless you upgrade it.
+
 ## Production checklist
 - Set a long random `JWT_SECRET` (the server refuses to start in production with fewer than 32 characters) and real DB credentials.
 - Set `NODE_ENV=production`, `CORS_ORIGIN`, `TAX_RATE` and `CURRENCY`.

@@ -14,6 +14,8 @@ import adminProductRoutes from "./routes/admin.products.routes.js";
 import adminStockRoutes from "./routes/admin.stock.routes.js";
 import adminReportRoutes from "./routes/admin.reports.routes.js";
 import adminUserRoutes from "./routes/admin.users.routes.js";
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 export function createApp() {
   const app = express();
@@ -46,6 +48,17 @@ export function createApp() {
   authed.use("/admin", admin);
 
   app.use("/api", authed);
+
+  // Production: serve the built React app from the same origin (one service, no CORS).
+  const webDist = fileURLToPath(new URL("../../client/dist", import.meta.url));
+  if (config.env === "production" && existsSync(webDist)) {
+    app.use(express.static(webDist, { index: false, maxAge: "1h" }));
+    app.use((req, res, next) => {
+      if (req.method !== "GET" || req.path.startsWith("/api")) return next();
+      res.sendFile("index.html", { root: webDist }); // SPA fallback for client-side routes
+    });
+  }
+
   app.use(notFoundHandler);
   app.use(errorHandler);
   return app;
