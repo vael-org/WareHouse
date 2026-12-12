@@ -80,7 +80,7 @@ export function Badge({ tone = "slate", children }: { tone?: "slate" | "green" |
     indigo: "bg-indigo-50 text-indigo-700 ring-indigo-600/20",
     blue: "bg-sky-50 text-sky-700 ring-sky-600/20",
   };
-  return <span className={cx("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ring-transparent", tones[tone])}>{children}</span>;
+  return <span className={cx("inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ring-transparent", tones[tone])}>{children}</span>;
 }
 
 export function Card({ className, children }: { className?: string; children: ReactNode }) {

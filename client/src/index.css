@@ -11,10 +11,14 @@
   --viz-surface: #ffffff;
 }
 
-/* Printing a receipt: show only the receipt. */
+/* Printing: show only the element marked #print-area (receipt, labels, count sheet, PO, Z-report). */
 @media print {
+  @page { margin: 10mm; }
   body * { visibility: hidden !important; }
   #print-area, #print-area * { visibility: visible !important; }
-  #print-area { position: absolute; inset: 0 auto auto 0; width: 80mm; padding: 0; box-shadow: none; }
+  #print-area { position: absolute; inset: 0 auto auto 0; width: 100%; padding: 0; box-shadow: none; }
+  #print-area.receipt { width: 80mm; }
   .no-print { display: none !important; }
+  .label-sheet { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; }
+  .label { break-inside: avoid; border: 1px dashed #bbb; }
 }

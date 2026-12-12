@@ -11,6 +11,13 @@ import StockLogs from "./pages/admin/StockLogs";
 import UsersPage from "./pages/admin/Users";
 import POS from "./pages/pos/POS";
 import MySales from "./pages/pos/MySales";
+import Suppliers from "./pages/admin/Suppliers";
+import Purchasing from "./pages/admin/Purchasing";
+import StockCount from "./pages/admin/StockCount";
+import SettingsPage from "./pages/admin/Settings";
+import Labels from "./pages/admin/Labels";
+import Customers from "./pages/Customers";
+import Shifts from "./pages/Shifts";
 import type { Role } from "./types";
 
 /**
@@ -45,6 +52,13 @@ export default function App() {
             <Route path="admin/sales" element={<Protected roles={["ADMIN"]}><SalesPage /></Protected>} />
             <Route path="admin/stock-logs" element={<Protected roles={["ADMIN"]}><StockLogs /></Protected>} />
             <Route path="admin/users" element={<Protected roles={["ADMIN"]}><UsersPage /></Protected>} />
+            <Route path="admin/suppliers" element={<Protected roles={["ADMIN"]}><Suppliers /></Protected>} />
+            <Route path="admin/purchasing" element={<Protected roles={["ADMIN"]}><Purchasing /></Protected>} />
+            <Route path="admin/stock-count" element={<Protected roles={["ADMIN"]}><StockCount /></Protected>} />
+            <Route path="admin/labels" element={<Protected roles={["ADMIN"]}><Labels /></Protected>} />
+            <Route path="admin/settings" element={<Protected roles={["ADMIN"]}><SettingsPage /></Protected>} />
+            <Route path="customers" element={<Customers />} />
+            <Route path="shifts" element={<Shifts />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

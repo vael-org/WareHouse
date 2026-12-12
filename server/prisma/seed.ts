@@ -47,10 +47,22 @@ async function main() {
   if (process.env.NODE_ENV === "production") throw new Error("Refusing to run the demo seed in production (it deletes data)");
   console.log("Clearing existing data...");
   await prisma.stockLog.deleteMany();
+  await prisma.refundItem.deleteMany();
+  await prisma.refund.deleteMany();
   await prisma.saleItem.deleteMany();
   await prisma.sale.deleteMany();
+  await prisma.shift.deleteMany();
+  await prisma.stockCountLine.deleteMany();
+  await prisma.stockCount.deleteMany();
+  await prisma.priceLog.deleteMany();
+  await prisma.purchaseOrderLine.deleteMany();
+  await prisma.purchaseOrder.deleteMany();
+  await prisma.productImage.deleteMany();
   await prisma.product.deleteMany();
+  await prisma.supplier.deleteMany();
+  await prisma.customer.deleteMany();
   await prisma.user.deleteMany();
+  await prisma.appSettings.upsert({ where: { id: 1 }, create: { id: 1 }, update: { shopName: "StockSync Retail", shopkeeperMaxDiscountPercent: 10 } });
 
   console.log("Creating users...");
   const admin = await prisma.user.create({
@@ -64,6 +76,30 @@ async function main() {
       prisma.user.create({ data: { name, email, passwordHash: await bcrypt.hash("Shop@1234", 12), role: "SHOPKEEPER" } }),
     ),
   );
+
+  console.log("Creating suppliers and customers...");
+  const suppliers: Record<string, number> = {};
+  for (const [prefix, name, contactName, phone, leadTimeDays] of [
+    ["EL", "BrightTech Distribution", "Nok Srisuk", "02-555-0101", 10],
+    ["GR", "Golden Harvest Foods", "Arun Chai", "02-555-0144", 4],
+    ["BV", "Golden Harvest Foods", "", "", 4],
+    ["HH", "CleanHome Supply Co.", "Mali Wong", "02-555-0190", 7],
+    ["PC", "CleanHome Supply Co.", "", "", 7],
+    ["ST", "OfficePro Wholesale", "Somchai P.", "02-555-0123", 5],
+  ] as const) {
+    const existing = await prisma.supplier.findUnique({ where: { name } });
+    suppliers[prefix] = (existing ?? (await prisma.supplier.create({ data: { name, contactName: contactName || null, phone: phone || null, leadTimeDays } }))).id;
+  }
+  const customers = await Promise.all(
+    [
+      ["Dana Lee", "0812345678"], ["Kittipong R.", "0898765432"], ["Mai Tanaka", "0861112222"],
+      ["Omar Haddad", "0823334444"], ["Ploy Charoen", "0845556666"], ["Ben Carter", null],
+    ].map(([name, phone]) => prisma.customer.create({ data: { name: name as string, phone: phone as string | null } })),
+  );
+  // Products bought in packs from the supplier, sold by the piece.
+  const PACKS: Record<string, [string, number]> = {
+    "EL-1004": ["carton", 24], "GR-2005": ["case", 12], "BV-3001": ["case", 12], "BV-3003": ["tray", 24], "PC-5002": ["box", 12],
+  };
 
   console.log("Planning 30 days of sales history...");
   type Plan = { ts: Date; lines: Map<number, number>; discount: boolean; method: "CASH" | "CARD" | "DIGITAL"; cashier: number };
@@ -100,7 +136,11 @@ async function main() {
     // Opening stock = intended current stock + everything sold since.
     const opening = stock + (soldBySku.get(idx) ?? 0);
     const p = await prisma.product.create({
-      data: { sku, name, category, unit, costPrice: cost, sellingPrice: sell, stockQuantity: stock, lowStockThreshold: threshold },
+      data: {
+        sku, name, category, unit, costPrice: cost, sellingPrice: sell, stockQuantity: stock, lowStockThreshold: threshold,
+        supplierId: suppliers[sku.slice(0, 2)],
+        ...(PACKS[sku] && { purchaseUnit: PACKS[sku][0], unitsPerPurchaseUnit: PACKS[sku][1] }),
+      },
     });
     await prisma.stockLog.create({
       data: {
@@ -129,7 +169,7 @@ async function main() {
 
     await prisma.sale.create({
       data: {
-        id: n + 1, invoiceNumber, shopkeeperId: cashier.id, subtotal, discountAmount: discount, taxAmount: tax,
+        id: n + 1, invoiceNumber, shopkeeperId: cashier.id, customerId: n % 6 === 0 ? customers[n % customers.length].id : null, subtotal, discountAmount: discount, taxAmount: tax,
         totalSellingAmount: net.add(tax), totalCostAmount: cost, totalProfit: net.sub(cost),
         paymentMethod: plan.method, createdAt: plan.ts,
         items: { create: items.map(({ idx: _i, ...it }) => it) },
@@ -144,6 +184,22 @@ async function main() {
           }),
         },
       },
+    });
+  }
+
+  console.log("Creating an open purchase order for low-stock goods...");
+  const low = products.filter((p) => p.stockQuantity <= p.lowStockThreshold && p.supplierId === suppliers.BV);
+  if (low.length) {
+    const po = await prisma.purchaseOrder.create({
+      data: {
+        poNumber: "PENDING", supplierId: suppliers.BV, status: "ORDERED", orderedAt: new Date(), createdById: admin.id,
+        expectedDate: new Date(Date.now() + 3 * 86400_000), notes: "Weekly beverages order",
+        lines: { create: low.map((p) => ({ productId: p.id, quantityOrdered: 48, unitCost: p.costPrice })) },
+      },
+    });
+    await prisma.purchaseOrder.update({
+      where: { id: po.id },
+      data: { poNumber: `PO-${po.createdAt.toISOString().slice(0, 10).replaceAll("-", "")}-${String(po.id).padStart(6, "0")}` },
     });
   }
 

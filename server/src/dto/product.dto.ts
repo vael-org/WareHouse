@@ -1,5 +1,8 @@
 import type { Product } from "../generated/prisma/client.js";
-import { toMoney } from "../lib/money.js";
+import { toCost, toMoney } from "../lib/money.js";
+
+export const imageUrl = (p: Pick<Product, "id" | "imageVersion">) =>
+  p.imageVersion ? `/api/product-images/${p.id}?v=${p.imageVersion.getTime()}` : null;
 
 /**
  * Shopkeeper-safe product. Built from an explicit WHITELIST: adding a new
@@ -16,12 +19,15 @@ export function toPublicProduct(p: Product) {
     stockQuantity: p.stockQuantity,
     lowStockThreshold: p.lowStockThreshold,
     sellingPrice: toMoney(p.sellingPrice),
+    imageUrl: imageUrl(p),
   };
 }
 
-/** Full admin view, including cost price and per-unit margin. */
-export function toAdminProduct(p: Product) {
-  const cost = toMoney(p.costPrice);
+type AdminExtras = { supplier?: { id: number; name: string } | null; onOrder?: number };
+
+/** Full admin view, including (weighted-average) cost price and margin. */
+export function toAdminProduct(p: Product & { supplier?: { id: number; name: string } | null }, extras: AdminExtras = {}) {
+  const cost = toCost(p.costPrice);
   const sell = toMoney(p.sellingPrice);
   return {
     ...toPublicProduct(p),
@@ -30,6 +36,11 @@ export function toAdminProduct(p: Product) {
     unitProfit: toMoney(sell - cost),
     marginPercent: sell > 0 ? Math.round(((sell - cost) / sell) * 10000) / 100 : 0,
     inventoryValue: toMoney(p.costPrice.mul(p.stockQuantity)),
+    purchaseUnit: p.purchaseUnit,
+    unitsPerPurchaseUnit: p.unitsPerPurchaseUnit,
+    supplierId: p.supplierId,
+    supplier: extras.supplier ?? p.supplier ?? null,
+    onOrder: extras.onOrder ?? 0,
     createdAt: p.createdAt,
     updatedAt: p.updatedAt,
   };

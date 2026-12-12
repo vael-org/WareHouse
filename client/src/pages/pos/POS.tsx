@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Banknote, CreditCard, Minus, Plus, ScanBarcode, Search, ShoppingCart, Smartphone, Trash2 } from "lucide-react";
+import { Banknote, CreditCard, ImageOff, Minus, Plus, ScanBarcode, Search, ShoppingCart, Smartphone, Trash2 } from "lucide-react";
 import { api, ApiError, errorMessage } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { money } from "../../lib/format";
 import { useLiveStock } from "../../lib/live";
 import { Button, Card, ErrorBanner, Input, Modal, StockBadge, cx } from "../../components/ui";
 import { Receipt, ReceiptActions } from "../../components/Receipt";
-import type { PaymentMethod, PublicProduct, Sale } from "../../types";
+import { CustomerPicker } from "../../components/CustomerPicker";
+import { OpenShiftCard } from "../../components/OpenShift";
+import { useCurrentShift } from "../../lib/shift";
+import type { Customer, PaymentMethod, PublicProduct, Sale } from "../../types";
 
 type CartLine = { product: PublicProduct; quantity: number };
 
@@ -20,6 +23,8 @@ const PAYMENT: { key: PaymentMethod; label: string; icon: typeof Banknote }[] = 
 
 export default function POS() {
   const { settings } = useAuth();
+  const { shift, loaded: shiftLoaded, setShift } = useCurrentShift();
+  const [customer, setCustomer] = useState<Customer | null>(null);
   const [products, setProducts] = useState<PublicProduct[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
   const [search, setSearch] = useState("");
@@ -105,7 +110,9 @@ export default function POS() {
   const total = round2(net + tax);
   const cash = Number(tendered) || 0;
   const overStock = cart.filter((l) => l.quantity > l.product.stockQuantity);
-  const canCheckout = cart.length > 0 && !overStock.length && !busy && (payment !== "CASH" || !tendered || cash >= total);
+  const maxPct = settings.maxDiscountPercent;
+  const overLimit = maxPct != null && discount > round2((subtotal * maxPct) / 100) + 0.001;
+  const canCheckout = cart.length > 0 && !overStock.length && !overLimit && !busy && (payment !== "CASH" || !tendered || cash >= total);
 
   const checkout = async () => {
     setBusy(true);
@@ -118,10 +125,12 @@ export default function POS() {
           paymentMethod: payment,
           ...(discount > 0 && (discountMode === "percent" ? { discountPercent: dVal } : { discountAmount: discount })),
           ...(payment === "CASH" && tendered && { amountTendered: cash }),
+          ...(customer && { customerId: customer.id }),
         },
       });
       setReceipt(r.sale);
       setCart([]);
+      setCustomer(null);
       setDiscountInput("");
       setTendered("");
     } catch (e) {
@@ -131,6 +140,8 @@ export default function POS() {
       setBusy(false);
     }
   };
+
+  if (shiftLoaded && !shift) return <OpenShiftCard onOpened={setShift} />;
 
   return (
     <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
@@ -175,6 +186,9 @@ export default function POS() {
                 disabled={disabled}
                 className="group flex flex-col rounded-xl border border-slate-200 bg-white p-3 text-left shadow-sm transition hover:border-indigo-300 hover:shadow disabled:cursor-not-allowed disabled:opacity-50"
               >
+                <div className="mb-2 flex aspect-[4/3] items-center justify-center overflow-hidden rounded-lg bg-slate-50">
+                  {p.imageUrl ? <img src={p.imageUrl} alt="" loading="lazy" className="h-full w-full object-cover" /> : <ImageOff size={22} className="text-slate-300" />}
+                </div>
                 <div className="text-xs text-slate-500">{p.sku} · {p.category}</div>
                 <div className="mt-1 line-clamp-2 min-h-10 text-sm font-medium text-slate-900">{p.name}</div>
                 <div className="mt-2 flex items-end justify-between gap-2">
@@ -232,6 +246,7 @@ export default function POS() {
           </div>
 
           <div className="space-y-3 border-t border-slate-200 p-4">
+            <CustomerPicker value={customer} onChange={setCustomer} />
             <div className="flex items-center gap-2">
               <span className="w-20 text-sm text-slate-600">Discount</span>
               <Input type="number" min="0" step="0.01" value={discountInput} onChange={(e) => setDiscountInput(e.target.value)} placeholder="0" className="py-1.5" />
@@ -244,6 +259,8 @@ export default function POS() {
               </div>
             </div>
 
+            {overLimit && <p className="text-xs text-rose-600">Your discount limit is {maxPct}% ({money(round2((subtotal * (maxPct ?? 0)) / 100))}). Ask an admin for more.</p>}
+            {!overLimit && maxPct != null && discount > 0 && <p className="text-xs text-slate-500">Limit {maxPct}% of subtotal</p>}
             <dl className="space-y-1 text-sm tabular-nums">
               <div className="flex justify-between text-slate-600"><dt>Subtotal</dt><dd>{money(subtotal)}</dd></div>
               {discount > 0 && <div className="flex justify-between text-slate-600"><dt>Discount</dt><dd>−{money(discount)}</dd></div>}

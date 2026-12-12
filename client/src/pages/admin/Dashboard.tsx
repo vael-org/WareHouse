@@ -9,7 +9,7 @@ import { ProfitChart, type SeriesPoint } from "../../components/ProfitChart";
 import type { AdminProduct } from "../../types";
 
 type Summary = {
-  totals: { salesCount: number; revenue: number; cogs: number; netProfit: number; marginPercent: number; taxCollected: number; discountsGiven: number; grossTakings: number; averageSale: number };
+  totals: { salesCount: number; revenue: number; cogs: number; netProfit: number; marginPercent: number; taxCollected: number; discountsGiven: number; grossTakings: number; averageSale: number; refundsCount: number; refundsTotal: number; voidedCount: number; voidedAmount: number };
   inventory: { costValue: number; retailValue: number; units: number; skuCount: number; lowStockCount: number; outOfStockCount: number };
   series: SeriesPoint[];
   topProducts: { productId: number; name: string; sku: string; quantity: number; revenue: number; profit: number }[];
@@ -75,7 +75,7 @@ export default function Dashboard() {
 
   useEffect(() => { load(); }, [load]);
   // New sales / restocks elsewhere refresh the dashboard live.
-  useLiveStock({ onStock: load, onCatalog: load });
+  useLiveStock({ onStock: load, onCatalog: load, onSales: load });
 
   const bucketLabel = useMemo(() => {
     const fmt =
@@ -114,10 +114,17 @@ export default function Dashboard() {
       {t && inv && data && (
         <div className="space-y-6">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <Kpi label="Revenue (net of discounts)" value={money(t.revenue)} sub={`${num(t.salesCount)} sales · avg ${money(t.averageSale)}`} />
+            <Kpi label="Revenue (net of discounts and refunds)" value={money(t.revenue)} sub={`${num(t.salesCount)} sales · avg ${money(t.averageSale)}`} />
             <Kpi label="Cost of goods sold" value={money(t.cogs)} sub={`Tax collected ${money(t.taxCollected)}`} />
             <Kpi label="Net profit" value={money(t.netProfit)} sub={`${pct(t.marginPercent)} margin · discounts ${money(t.discountsGiven)}`} tone={t.netProfit < 0 ? "bad" : undefined} />
             <Kpi label="Inventory value (at cost)" value={money(inv.costValue)} sub={`${num(inv.units)} units · retail ${money(inv.retailValue)}`} />
+            {(t.refundsCount > 0 || t.voidedCount > 0) && (
+              <div className="col-span-full flex flex-wrap gap-x-6 gap-y-1 rounded-lg bg-amber-50 px-4 py-2 text-sm text-amber-900">
+                <span><strong>{num(t.refundsCount)}</strong> refunds · {money(t.refundsTotal)} returned to customers</span>
+                <span><strong>{num(t.voidedCount)}</strong> voided sales · {money(t.voidedAmount)} (excluded from figures)</span>
+                <Link to="/admin/sales" className="ml-auto font-medium text-amber-800 hover:underline">Review sales →</Link>
+              </div>
+            )}
           </div>
 
           <Card className="p-5">
